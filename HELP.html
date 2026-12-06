@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VBWebsocket Help (v1.13)</title>
+<style>
+  body {
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    line-height: 1.6;
+    color: #222;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 24px 32px 60px;
+    background-color: #f9fafb;
+  }
+  h1 {
+    border-bottom: 3px solid #1f4e79;
+    padding-bottom: 10px;
+    color: #1f4e79;
+  }
+  h2 {
+    margin-top: 36px;
+    border-bottom: 2px solid #d0d7de;
+    padding-bottom: 6px;
+    color: #1f4e79;
+  }
+  h3 {
+    margin-top: 26px;
+    background: #eef3f8;
+    border-left: 4px solid #1f4e79;
+    padding: 8px 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 1.02rem;
+    color: #111;
+  }
+  a {
+    color: #0969da;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  code, pre {
+    font-family: Consolas, "Courier New", monospace;
+    background: #f1f3f5;
+    border-radius: 4px;
+  }
+  code {
+    padding: 2px 5px;
+    font-size: 0.92em;
+  }
+  pre {
+    padding: 12px 16px;
+    border: 1px solid #d0d7de;
+    overflow-x: auto;
+    line-height: 1.45;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+    background: #fff;
+  }
+  th, td {
+    border: 1px solid #d0d7de;
+    padding: 8px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background-color: #1f4e79;
+    color: #fff;
+    font-weight: 600;
+  }
+  tr:nth-child(even) td {
+    background-color: #f6f8fa;
+  }
+  .toc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .toc-grid h4 {
+    margin: 0 0 8px;
+    color: #1f4e79;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 4px;
+  }
+  .toc-grid ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+  .note {
+    background: #fff8c5;
+    border-left: 4px solid #d4a72c;
+    padding: 10px 14px;
+    margin: 12px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .badge-new {
+    display: inline-block;
+    background: #1a7f37;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 4px;
+    vertical-align: middle;
+    margin-left: 6px;
+    font-family: "Segoe UI", sans-serif;
+  }
+</style>
+</head>
+<body>
+
+<h1>VBWebsocket Help File <small style="font-size:0.55em; color:#555;">(Version 1.13)</small></h1>
+
+<h2>Introduction</h2>
+<p>
+  <strong>VBWebsocket</strong> is a client-side WebSocket implemented as a native VB6 <code>UserControl</code>, and is the first open VB6 client WebSocket UserControl implementation to support both standard (<code>ws://</code>) and secure (<code>wss://</code>) connections using Windows Schannel SSL/TLS. The API loosely follows the Java/WebSocket API design and event flow. It implements <strong>WebSocket Protocol Version 13</strong> as specified in <a href="https://rfc-editor.org" target="_blank">RFC 6455</a> along with per-message deflate compression (<a href="https://rfc-editor.org" target="_blank">RFC 7692</a>).
+</p>
+<p>
+  Each VBWebsocket instance represents one connection to a WebSocket server. Multiple simultaneous connections can be made by using VB6 control arrays or placing multiple VBWebsocket controls on your form.
+</p>
+<div class="note">
+  <strong>Best Practices:</strong> Include the source modules directly in your VB6 Standard EXE project rather than compiling to an OCX to avoid COM registry/GUID collisions with other projects using VBWebsocket. If you choose to compile it as an OCX, rename the library and keep it in your application's local directory.
+</div>
+
+<h2>Credits</h2>
+<p>
+  VBWebsocket uses SSL/TLS and asynchronous socket technology developed by <strong>Vladimir Vissoultchev</strong> aka <em>wqweto</em> (<a href="mailto:wqweto@gmail.com">wqweto@gmail.com</a>) from his <a href="https://github.com" target="_blank">VbAsyncSocket</a> and <code>cZipArchive</code> projects. Initial framing routines were adapted and translated from a Chinese blog post by <strong>Youran</strong> (<a href="mailto:ur1986@foxmail.com">ur1986@foxmail.com</a>). Special thanks also to VBForums user <strong>Maatooh</strong> for creating the first VB6 class-based secure WebSocket example. Most of the code in <code>mWebSocket.bas</code>, <code>Websocket.ctl</code>, and the sample project was written or heavily refactored by <strong>Lewis Miller (vbLewis)</strong>.
+</p>
+<p>
+  If you find any bugs, errors, or have suggestions, please email <a href="mailto:dethbomb@hotmail.com">dethbomb@hotmail.com</a> or post in the <a href="https://vbforums.com" target="_blank">VBForums VBWebsocket Thread</a>.
+</p>
+
+<h2>Links</h2>
+<ul>
+  <li><a href="https://vbforums.com" target="_blank">VBForums VBWebsocket Discussion &amp; Feedback Thread</a></li>
+  <li><a href="https://rfc-editor.org" target="_blank">RFC 6455 — The WebSocket Protocol Standard</a></li>
+  <li><a href="https://rfc-editor.org" target="_blank">RFC 7692 — Compression Extensions for WebSocket (permessage-deflate)</a></li>
+  <li><a href="https://iana.org" target="_blank">IANA WebSocket Protocol &amp; Extension Registry</a></li>
+  <li><a href="https://github.com" target="_blank">wqweto VbAsyncSocket Project on GitHub</a></li>
+  <li><a href="https://github.com" target="_blank">Maatooh VB6 WSS WebSocket Project on GitHub</a></li>
+</ul>
+
+<h2>Index</h2>
+<div class="toc-grid">
+  <div>
+    <h4>Methods</h4>
+    <ul>
+      <li><a href="#m-connect">Connect</a></li>
+      <li><a href="#m-reconnect">ReConnect</a></li>
+      <li><a href="#m-disconnect">Disconnect</a></li>
+      <li><a href="#m-shutdown">ShutDown</a></li>
+      <li><a href="#m-send">Send</a></li>
+      <li><a href="#m-sendadvanced">SendAdvanced</a></li>
+      <li><a href="#m-ping">Ping</a></li>
+      <li><a href="#m-getstatuscodetext">GetStatusCodeText</a></li>
+    </ul>
+  </div>
+  <div>
+    <h4>Events</h4>
+    <ul>
+      <li><a href="#e-onmessage">OnMessage</a></li>
+      <li><a href="#e-onconnect">OnConnect</a></li>
+      <li><a href="#e-onclose">OnClose</a></li>
+      <li><a href="#e-onerror">OnError</a></li>
+      <li><a href="#e-onprogress">onProgress</a></li>
+      <li><a href="#e-onpong">OnPong</a></li>
+      <li><a href="#e-onreconnect">OnReConnect</a></li>
+    </ul>
+  </div>
+  <div>
+    <h4>Properties</h4>
+    <ul>
+      <li><a href="#p-readystate">readyState</a></li>
+      <li><a href="#p-protocols">Protocols</a></li>
+      <li><a href="#p-extensions">Extensions</a></li>
+      <li><a href="#p-usecompression">UseCompression</a></li>
+      <li><a href="#p-isbusy">isBusy</a></li>
+      <li><a href="#p-chunksize">ChunkSize</a></li>
+    </ul>
+  </div>
+  <div>
+    <h4>Enums</h4>
+    <ul>
+      <li><a href="#en-status">WebsocketStatus</a></li>
+      <li><a href="#en-state">WebSocketState</a></li>
+      <li><a href="#en-opcode">WebsocketOpCode</a></li>
+      <li><a href="#en-scheme">ProtocolScheme</a></li>
+    </ul>
+  </div>
+</div>
+
+<!-- ==================== METHODS ==================== -->
+<h2>Methods</h2>
+
+<h3 id="m-connect">Public Sub Connect(ByVal URI As String, Optional ByVal Port As String, Optional ByVal SubProtocols As String, Optional ByVal ProtocolExtensions As String, Optional Headers As Collection)</h3>
+<p>Initiates a connection to a WebSocket server. Example: <code>ws.Connect "wss://echo.websocket.org"</code></p>
+<table>
+  <tr><th>Argument</th><th>Required</th><th>Type</th><th>Description</th></tr>
+  <tr>
+    <td><code>URI</code></td><td>Required</td><td><code>String</code></td>
+    <td>
+      The WebSocket server URL in the form:<br>
+      <code>ws[s]://serveraddress[:port][/path][?param=value]</code><br>
+      Supports domain names, IPv4 addresses, and bracketed IPv6 literals such as <code>ws://[::1]:8080/chat</code> <span class="badge-new">v1.13</span>. Use <code>wss://</code> for TLS/SSL connections and <code>ws://</code> for unencrypted connections.
+    </td>
+  </tr>
+  <tr>
+    <td><code>Port</code></td><td>Optional</td><td><code>String</code></td>
+    <td>Custom port if not included in the URI. Defaults to <code>80</code> for <code>ws://</code> and <code>443</code> for <code>wss://</code>. Any port embedded in the URI overrides this argument.</td>
+  </tr>
+  <tr>
+    <td><code>SubProtocols</code></td><td>Optional</td><td><code>String</code></td>
+    <td>Comma-separated list of desired application sub-protocols (e.g. <code>"mqtt, wamp, json"</code>). After connecting, read the <code>Protocols</code> property to verify which protocol the server accepted.</td>
+  </tr>
+  <tr>
+    <td><code>ProtocolExtensions</code></td><td>Optional</td><td><code>String</code></td>
+    <td>Comma-separated list of desired WebSocket extensions (e.g. <code>"bbf-usp-protocol"</code>). Note: <code>permessage-deflate</code> compression is managed automatically via the <code>UseCompression</code> property.</td>
+  </tr>
+  <tr>
+    <td><code>Headers</code></td><td>Optional</td><td><code>Collection</code></td>
+    <td>Collection of extra HTTP header strings to include in the handshake (e.g. <code>"Authorization: Bearer xyz"</code>). Do not append <code>vbCrLf</code>; the control formats line endings automatically.</td>
+  </tr>
+</table>
+
+<h3 id="m-reconnect">Sub ReConnect(Optional ByVal newURI As String)</h3>
+<p>Reconnects using the existing server settings (or redirects to <code>newURI</code> when triggered automatically by HTTP <code>301/302/303/307/308</code> responses) without clearing configured headers or sub-protocols.</p>
+
+<h3 id="m-disconnect">Public Sub Disconnect(Optional ByVal StatusCode As WebsocketStatus = NormalClosure, Optional ByVal Reason As String = "") <span class="badge-new">Updated v1.13</span></h3>
+<p>Performs a graceful RFC 6455 closing handshake by sending an <code>opClose</code> frame containing a 2-byte status code and optional UTF-8 reason string. Calling <code>Disconnect</code> a second time while already closing forces an immediate socket teardown.</p>
+<table>
+  <tr><th>Argument</th><th>Required</th><th>Type</th><th>Description</th></tr>
+  <tr><td><code>StatusCode</code></td><td>Optional</td><td><code>WebsocketStatus</code></td><td>Close status code sent to the server (defaults to <code>NormalClosure = 1000</code>).</td></tr>
+  <tr><td><code>Reason</code></td><td>Optional</td><td><code>String</code></td><td>Optional human-readable close reason (automatically encoded as UTF-8 and capped at 123 bytes per RFC 6455).</td></tr>
+</table>
+
+<h3 id="m-shutdown">Public Sub ShutDown()</h3>
+<p>Immediately closes the underlying TLS/Winsock connection, resets all buffers and state variables to <code>STATE_CLOSED</code>, and skips the graceful close frame exchange.</p>
+
+<h3 id="m-send">Public Sub Send(ByVal Data As Variant, Optional ByVal NoUTF8Conversion As Boolean)</h3>
+<p>Sends a text or binary message to the server. Example: <code>ws.Send "Hello World!"</code></p>
+<table>
+  <tr><th>Argument</th><th>Required</th><th>Type</th><th>Description</th></tr>
+  <tr>
+    <td><code>Data</code></td><td>Required</td><td><code>Variant</code></td>
+    <td>
+      Accepts either a <code>String</code> or a <code>Byte()</code> array.<br>
+      &bull; <strong>Standard VB6 String:</strong> Encoded to UTF-8 and sent as an <code>opText</code> (1) frame.<br>
+      &bull; <strong>Byte Array:</strong> Sent untouched as an <code>opBinary</code> (2) frame.
+    </td>
+  </tr>
+  <tr>
+    <td><code>NoUTF8Conversion</code></td><td>Optional</td><td><code>Boolean</code></td>
+    <td>
+      Set to <code>True</code> when passing a <strong>true VB6 binary string</strong> (such as direct byte-array assignment <code>s = bArray()</code> or <code>ChrB$</code>). Copies the raw <code>BSTR</code> bytes without UTF-8 expansion and sends as an <code>opBinary</code> frame <span class="badge-new">v1.13</span>. Has no effect on <code>Byte()</code> arrays (raises <code>UnsupportedData</code> if passed with a non-String).
+    </td>
+  </tr>
+</table>
+
+<h3 id="m-sendadvanced">Public Sub SendAdvanced(ByVal Data As Variant, ByVal OpCode As Long, Optional ByVal blnUTF8Encode As Boolean, Optional ByVal blnCompressData As Boolean, Optional ByVal blnSetFinBit As Boolean = True, Optional ByVal RSV1 As Boolean, Optional ByVal RSV2 As Boolean, Optional ByVal RSV3 As Boolean)</h3>
+<p>Provides low-level control over frame headers, opcodes, FIN bits, and reserved extension flags (<code>RSV1</code>–<code>RSV3</code>).</p>
+<table>
+  <tr><th>Argument</th><th>Required</th><th>Type</th><th>Description</th></tr>
+  <tr><td><code>Data</code></td><td>Required</td><td><code>Variant</code></td><td><code>String</code> or <code>Byte()</code> payload (may be empty).</td></tr>
+  <tr><td><code>OpCode</code></td><td>Required</td><td><code>Long</code></td><td>Frame opcode (<code>0</code>–<code>15</code>), including standard opcodes or custom extension opcodes (<code>3</code>–<code>7</code>, <code>11</code>–<code>15</code>).</td></tr>
+  <tr><td><code>blnUTF8Encode</code></td><td>Optional</td><td><code>Boolean</code></td><td>If <code>True</code> and <code>Data</code> is a <code>String</code>, encodes text as UTF-8. If <code>False</code>, copies raw <code>BSTR</code> bytes.</td></tr>
+  <tr><td><code>blnCompressData</code></td><td>Optional</td><td><code>Boolean</code></td><td>If <code>True</code>, compresses the payload with deflate and sets <code>RSV1</code> (requires <code>UseCompression = True</code> before connecting).</td></tr>
+  <tr><td><code>blnSetFinBit</code></td><td>Optional</td><td><code>Boolean</code></td><td>Sets the <code>FIN</code> bit (default <code>True</code>). Set to <code>False</code> only when manually sending multi-frame <code>opContinue</code> sequences.</td></tr>
+  <tr><td><code>RSV1 / RSV2 / RSV3</code></td><td>Optional</td><td><code>Boolean</code></td><td>Sets the individual reserved header bits for custom negotiated extensions.</td></tr>
+</table>
+
+<h3 id="m-ping">Public Sub Ping(Optional ByVal ExtraMsg As String)</h3>
+<p>Sends an <code>OpPing</code> heartbeat frame to the server with an optional UTF-8 payload (max 125 bytes). When the server replies, the <code>OnPong</code> event fires.</p>
+
+<h3 id="m-getstatuscodetext">Public Function GetStatusCodeText(ByVal statcode As WebsocketStatus) As String</h3>
+<p>Returns a human-readable description for any <code>WebsocketStatus</code> enum value or Winsock error code.</p>
+
+<!-- ==================== EVENTS ==================== -->
+<h2>Events</h2>
+
+<h3 id="e-onmessage">Event OnMessage(ByVal Msg As Variant, ByVal OpCode As WebsocketOpCode)</h3>
+<p>Fires whenever a complete message (single-frame or reassembled multi-frame) arrives from the server.</p>
+<table>
+  <tr><th>Parameter</th><th>Type</th><th>Description</th></tr>
+  <tr><td><code>Msg</code></td><td><code>Variant</code></td><td>Contains a decoded VB6 <code>String</code> when <code>OpCode = opText</code>, or a raw <code>Byte()</code> array when <code>OpCode = opBinary</code> or an extension opcode.</td></tr>
+  <tr><td><code>OpCode</code></td><td><code>WebsocketOpCode</code></td><td><code>opText</code> (1), <code>opBinary</code> (2), or custom extension opcodes (<code>3</code>–<code>7</code>, <code>11</code>–<code>15</code>).</td></tr>
+</table>
+
+<h3 id="e-onconnect">Event OnConnect(ByVal RemoteHost As String, ByVal RemoteIP As String, ByVal RemotePort As String)</h3>
+<p>Fires after both the TCP/TLS connection and the HTTP <code>101 Switching Protocols</code> WebSocket handshake succeed.</p>
+
+<h3 id="e-onclose">Event OnClose(ByVal eCode As WebsocketStatus, ByVal Reason As String)</h3>
+<p>Fires when the connection is closed by either the server or client, providing the WebSocket close code and reason text.</p>
+
+<h3 id="e-onerror">Event OnError(ByVal eCode As WebsocketStatus, ByVal Reason As String)</h3>
+<p>Fires when a protocol violation, HTTP handshake failure, UTF-8/decompression error, or Winsock error occurs.</p>
+<ul>
+  <li><code>1000–1015</code>: Standard RFC 6455 WebSocket status/close codes</li>
+  <li><code>1016</code>: Trapped Winsock socket error (<code>WinSockError</code>)</li>
+  <li><code>2000–2999</code>: WebSocket extension error range</li>
+  <li><code>3000–3999</code>: Library or framework error range</li>
+  <li><code>4000–4999</code>: Application layer error range</li>
+</ul>
+
+<h3 id="e-onprogress">Event onProgress(ByVal bytesSent As Long, ByVal bytesMax As Long, Cancel As Boolean)</h3>
+<p>Fires during multi-chunk sends larger than <code>ChunkSize</code>. Set <code>Cancel = True</code> to abort an in-progress transfer.</p>
+
+<h3 id="e-onpong">Event OnPong(ByVal IncludedMsg As String)</h3>
+<p>Fires when the server responds to a <code>Ping</code> frame, echoing any payload message returned by the server.</p>
+
+<h3 id="e-onreconnect">Event OnReConnect(ByVal newURI As String)</h3>
+<p>Fires when the server responds with an HTTP redirect (<code>301</code>, <code>302</code>, <code>303</code>, <code>307</code>, or <code>308</code>) so you can update your UI with the new target URL.</p>
+
+<!-- ==================== PROPERTIES ==================== -->
+<h2>Properties</h2>
+
+<h3 id="p-readystate">Property Get readyState() As WebSocketState <em>(Read-Only)</em></h3>
+<p>Returns the current connection state: <code>STATE_CLOSED</code> (0), <code>STATE_OPEN</code> (1), <code>STATE_CONNECTING</code> (2), or <code>STATE_CLOSING</code> (3).</p>
+
+<h3 id="p-protocols">Property Get Protocols() As String <em>(Read-Only)</em></h3>
+<p>Returns the sub-protocol accepted by the server in the <code>Sec-WebSocket-Protocol</code> handshake header.</p>
+
+<h3 id="p-extensions">Property Get Extensions() As String <em>(Read-Only)</em></h3>
+<p>Returns the extensions accepted by the server in the <code>Sec-WebSocket-Extensions</code> handshake header.</p>
+
+<h3 id="p-usecompression">Property Let/Get UseCompression() As Boolean <em>(Read-Write)</em></h3>
+<p>Set to <code>True</code> <strong>before</strong> calling <code>Connect</code> to negotiate <code>permessage-deflate</code> compression. All compression and decompression is handled internally.</p>
+
+<h3 id="p-isbusy">Property Get isBusy() As Boolean <em>(Read-Only)</em></h3>
+<p>Returns <code>True</code> while the control is actively encoding, sending, or processing incoming socket buffers.</p>
+
+<h3 id="p-chunksize">Property Let/Get ChunkSize() As Double <em>(Read-Write)</em></h3>
+<p>Maximum frame size (in bytes) before outgoing payloads are split into <code>opContinue</code> fragments. Defaults to <code>4096</code> (4 KB); maximum supported value is <code>2,147,483,647</code> (<code>&amp;H7FFFFFFF</code>). Should be a multiple of <code>1024</code>.</p>
+
+<!-- ==================== ENUMS ==================== -->
+<h2>Enums</h2>
+
+<h3 id="en-status">Public Enum WebsocketStatus</h3>
+<pre>Public Enum WebsocketStatus
+    NormalClosure = 1000
+    GoingAway = 1001
+    ProtocolError = 1002
+    UnsupportedData = 1003
+    StatusReserved = 1004
+    NoStatusReceived = 1005
+    AbNormalClosure = 1006
+    InvalidData = 1007
+    PolicyViolation = 1008
+    MessageToLarge = 1009
+    MandatoryExtension = 1010
+    InternalError = 1011
+    ServiceRestart = 1012
+    TryAgainLater = 1013
+    BadGateWay = 1014
+    SslTlsHandshake = 1015
+    WinSockError = 1016
+End Enum</pre>
+
+<h3 id="en-state">Public Enum WebSocketState</h3>
+<pre>Public Enum WebSocketState
+    STATE_CLOSED = 0
+    STATE_OPEN = 1
+    STATE_CONNECTING = 2
+    STATE_CLOSING = 3
+End Enum</pre>
+
+<h3 id="en-opcode">Public Enum WebsocketOpCode</h3>
+<pre>Public Enum WebsocketOpCode
+    opContinue = 0    ' successive message frame
+    opText = 1        ' text message frame (UTF-8)
+    opBinary = 2      ' binary message frame
+    opClose = 8       ' connection closing
+    OpPing = 9        ' ping heartbeat check
+    opPong = 10       ' ping heartbeat answer
+End Enum</pre>
+
+<h3 id="en-scheme">Public Enum ProtocolScheme</h3>
+<pre>Public Enum ProtocolScheme
+    ProtocolSchemeWS = 0
+    ProtocolSchemeWSS = 1
+End Enum</pre>
+
+</body>
+</html>

@@ -1,0 +1,201 @@
+CHANGELOG - VBWebSocket Project
+===============================
+
+Please note: Your feedback is important!
+
+Leave Feedback: https://www.vbforums.com/showthread.php?892835-VB6-Visual-Basic-6-Client-Websocket-Control
+
+
+Version 1.14 - 12/03/2026
+----------------------------------------------------------------------------
+
+1) Fixed HTTP handshake, URL encoding, and redirect bugs:
+   - Fixed URLEncode_UTF8() to preserve RFC 3986 unreserved characters (-, ., _, ~), avoid double-encoding existing %XX escapes in query strings, pad single-digit hex values (%09 instead of %9), and handle multi-byte UTF-8 / surrogate pairs without truncating output.
+   - Fixed the Origin header in Handshake() to send only scheme://host[:port] instead of appending the path and query string (which caused 403 rejections and leaked query parameters).
+   - Fixed the Host header in Handshake() to include custom non-default ports passed via Connect(URI, Port).
+   - Anchored getHeaderValue() to line boundaries so Proxy-Connection / Content-Location headers can no longer falsely match Connection / Location.
+   - Fixed ProcessHTTPData() redirects to handle protocol-relative URLs (//host/path) and bracketed IPv6 hosts on relative paths, and moved SetStatus "Connected!" before RaiseEvent OnConnect.
+
+2) Fixed Close handshake, Disconnect(), and state-transition bugs:
+   - Fixed protocol-error disconnect paths (invalid frame headers, bad UTF-8, invalid opcodes, bad continuation sequences) so Disconnect() actually sends a Close frame with the proper status code instead of skipping it due to pre-set STATE_CLOSING.
+   - Updated ProcessWebSocketMessage() to echo a Close frame back on server-initiated closes, handle 0-byte (1005 NoStatusReceived) and 1-byte (1002 ProtocolError) close payloads, and use a Long for eCode.
+   - Fixed TlsSock_OnClose() to prevent duplicate OnClose events and report AbNormalClosure (1006) on unexpected socket drops instead of NormalClosure (1000).
+   - Updated TlsSock_OnError() to close cleanly and prevent double close/error teardown.
+   - Closed any previous TlsSock while STATE_CLOSED in Connect()/ReConnect() before entering STATE_CONNECTING, and ordered ForceShutdown() before OnClose/OnError events in Disconnect(), TlsSock_OnConnect(), TlsSock_OnError(), and ProcessHTTPData() so auto-reconnect inside event handlers works cleanly.
+   - Added a STATE_CONNECTING check after MandatoryExtension OnError in ProcessHTTPData() so aborting during that event does not continue to STATE_OPEN / OnConnect.
+
+3) Fixed buffer, framing, and send-pipeline stability bugs:
+   - Fixed CollapseFramesEx() crash when an interleaved opClose frame arrives mid-fragment (control frames are now queued and dispatched after AdvanceBuffer), cleared IncomingData on frame-header/fragment errors so corrupt bytes are not re-parsed, and erased OutPayload on 0-byte fragmented messages.
+   - Fixed AnalyzeData() to parse extended payload lengths before the 4-byte Masking-key per RFC 6455 Section 5.2, and reject 64-bit lengths exceeding signed 32-bit Long.
+   - Added strict RSV1/RSV2/RSV3 bit and negative PayloadLen validation in ValidateFrameHeader(), plus proper comma-separated extension parsing.
+   - Split busy tracking into m_IsSending and m_IsReceiving (isBusy = m_IsSending Or m_IsReceiving), added re-entrancy guards (m_IsSending) in Send() and SendAdvanced(), checked TlsSock.SendArray() return values and post-onProgress ConnectionState, and closed cleanly if the user cancels via onProgress mid-fragment.
+   - Guarded Ping(), Send(), SendAdvanced(), and GetStatusCodeText() against null/disconnected TlsSock state, prevented SendAdvanced() from setting RSV1 on empty payloads, and re-enabled the STATE_CLOSED check in Property Let UseCompression.
+   - Added exponential growth and post-drain shrinking in TlsSock_OnReceive() / AdvanceBuffer(), and added UserControl_Terminate() cleanup.
+   - Fixed 1-based byte array support in ArrayCount(), CompileMessage(), and chunked Send(), added empty-payload guard in ExtractPayloadEx(), and fixed invalid pointer/length parameters in ByteUTF16ToUTF8().
+
+4) Upgraded and stripped wqweto's latest socket, TLS, and compression modules to client-only essentials:
+   - Upgraded cAsyncSocket.cls and cTlsSocket.cls from the 2023 VbAsyncSocket release and stripped server-side TLS, sync blocking APIs, debug logging, and unused certificate/adapter helpers.
+   - Upgraded mdTlsThunks.bas from the latest 2023 VbAsyncSocket release and stripped server-side TLS, debug logging, traffic capture, key logging, exotic ciphers, and crypto self-tests for full TLS 1.2/1.3 support on Windows XP through Windows 11.
+   - Also included a stripped mdTlsNative.bas (native Windows SSPI/Schannel) as an optional drop-in swap for smaller Win 10/11 binaries.
+   - Upgraded cZipArchive.cls to v0.3.2 stripped strictly to raw Deflate/Inflate essentials.
+   - Decoupled mWebSocket.bas from mdTlsThunks.bas by adding standalone CopyMemory and Win32 CryptoAPI SHA-1 (ComputeSha1) for Sec-WebSocket-Accept validation.
+
+
+
+Version 1.13 - 11/17/2026 (version 1.12 never uploaded)
+----------------------------------------------------------------------------
+1) Much stricter compliance with the RFC 6455 (WebSocket Protocol) and RFC 7692 (permessage-deflate compression):
+   - Fixed a critical bitmasking bug in AnalyzeData() where RSV bits (such as RSV1 when compression is enabled) corrupted the 4-bit OpCode value.
+   - Added strict UTF-8 validation (MB_ERR_INVALID_CHARS) on incoming opText frames per RFC 6455 Section 8.1, failing the connection with status 1007 (InvalidData) on malformed UTF-8 sequences.
+   - Added frame header validation (ValidateFrameHeader) to enforce control frame size limits (<= 125 bytes), reject unnegotiated RSV bits/opcodes, and reject masked server frames.
+   - Updated Disconnect() to accept an optional StatusCode (defaulting to 1000 NormalClosure) and Reason string, sending a proper 2-byte big-endian close payload per RFC 6455 Section 5.5.1.
+2) Eliminated re-entrancy spinlocks and recursion in the incoming data pipeline:
+   - Removed DoEvents from TlsSock_OnReceive() to prevent nested Winsock event re-entrancy freezes.
+   - Replaced recursive InspectBuffer() calls with a loop so high-frequency message bursts never get Out of Stack Space errors.
+3) Upgraded the incoming FIFO buffer to use ReadOffset/WriteOffset pointers instead of shifting and calling ReDim Preserve on every frame, turning buffer parsing into a speed demon.
+4) Rewrote CollapseFramesEx() to use a two-pass validation and assembly cursor, handling fragmented opContinue frames and interleaved Ping/Pong/Close control frames in a single allocation.
+5) Optimized outgoing Send() chunking to use an offset instead of shifting the remaining byte array on every chunk (eliminating many times memory copying on large sends), and fixed CompileMessage() so XOR masking no longer changes the input Byte array.
+6) Hardened HTTP handshake and redirect handling:
+   - Fixed an inverted StrComp check on 301/302 redirects, added support for relative redirect paths, and added a redirect loop guard.
+   - Fixed proxy compatibility when servers return "Connection: keep-alive, Upgrade", removed the obsolete Sec-WebSocket-Origin header, and prevented duplicate Origin headers on ReConnect().
+   - Added safe bounds checks in DecompressData() and CompressData() for empty or < 4-byte data.
+7) Added bracketed IPv6 literal support (e.g. ws://[::1]:8080/chat) and query-without-slash parsing in ParseServerUri().
+8) Updated the Form1 example project:
+   - Replaced dead echo and Coinbase Pro URLs with working wss://echo.websocket.org and Coinbase Exchange public ticker endpoints.
+   - Updated the multi-client chat demo (frmPieSocket) to run keyless out-of-the-box with safe JSON escaping and non-blocking form unload.
+   - Added ListBox item limits to prevent 32k overflow on fast streams, and switched help/RFC links to ShellExecute.
+
+
+Version 1.11 BETA
+----------------------------------------------------------------------------
+
+1) Added a SendAdvanced() function to allow for sending extension data and/or fine-grained control of the message construction. Some of the same rules apply as the regular Send() function,for example: if you specify blnUTF8Encode then the data should be a text string (normal VB String type) or else it will be treated as a binary string and converted to a byte array and not encoded. Also if you specify compression you must have set the UseCompression option to true before connecting. If you specify compression then RSV1 will be set to true by the websocket. Also Data can only be a byte array or a string. Empty data can be sent.
+2) Had some time to make this control do work in a real environment and discovered a serious bug in the CollapsFramesEx() function having to do with gathering opContinue frames. Seems to work ok now.
+3) Converted entire project to a single EXE project instead of a project group. This will make it easier to add files to a new project instead of having to create a reference to the project or compile it to an OCX. In order to compile as an OCX you will have to create a new Active X project and re-add all the files to it. You will also have to move some Types and Enums back into the Usercontrol. Some Types and Enums had to be moved to the BAS module because of how Usercontrols work in an EXE project. In the future I may include both project types in a single download.
+4) Piesockets demo key was invalidated for some reason and I havent had time to get or look for a new one.
+
+
+Version 1.10 BETA
+----------------------------------------------------------------------------
+
+1) updated the Piesocket example to showcase multiple clients, you can spawn as many clients as you want
+2) small bug fix in disconnect function, dont set readyState back to closing if already closed
+
+
+Version 1.9 BETA - 
+----------------------------------------------------------------------------
+
+1) major bug fix in Send() function (again). When collapsing code from 2 loops into 1, forgot to include binary sends. yikes
+2) all data is now encoded or compressed as needed before the chunk sending loop begins to be more in line with the protocol.
+3) tightened up the Send function code to be smaller, faster and more optimized, added more data integrity checks.
+4) Started working on removing unused code in the compressor and ssl/tls socket code. There is alot of unused code. For now code is just commented out till I can be sure it isnt required by deflate/inflate or the rest of the class code. This will eventually help bring the project code size down significantly and help with load times. Also there is alot of duplicate code in all the classes that could be collected into one code base module.
+5) added a new event onReConnect, that fires if the server is redirecting the connection. this allows you to change the url/uri in any gui display
+
+Version 1.8 BETA - 
+----------------------------------------------------------------------------
+
+1) Now a default "Origin: http:server.com/path"  header is included if one is not specified by the user
+2) Added optional NoUTF8Conversion parameter to the Send() function to allow sending strings as binary, has no effect on byte arrays.
+3) A new property ChunkSize specifies the size of chunks to send. Use this to fine tune your sends, default 4kb, max 16kb recommended
+4) The onMessage event now has a new parameter called opCode that lets you know what type of data is in the websocket message opText(1) or opBinary(2) or extended opcode
+5) added support for extension op codes (3-7, 11-15) and raw extension data which is handled as an untouched byte array. this means you will know how to interpret the data
+6) Updated the html help file to reflect new properties and parameters
+7) updated the echo websocket demo to work again with a new server thanks to Lob.com
+8) fixed alot of small bugs and optimized some code
+
+
+Version 1.7 BETA - 3/23/2022
+----------------------------------------------------------------------------
+1) Fixed a major bug in the send function related to sending large amounts of data
+
+
+Version 1.6 BETA - 3/19/2022
+----------------------------------------------------------------------------
+1) Fixed a major bug in the send function when string data is greater than 4096 bytes
+2) bug fix in Reconnect function from a copy paste error
+3) fixed bug in raisedata function when decompressing data
+
+
+Version 1.5 BETA - 10/23/2021
+----------------------------------------------------------------------------
+
+ Notes:Ive had an opportunity to test the control in a real world situation and its helped expose
+       a few bugs mainly in buffer handling of large packets and the ability to NOT close the connection
+       if the underlying socket gets in an unstable state for some reason. (socket stuck in post tls handshake state)
+       After processing literally Gigabytes of incoming data without an error, im pretty confident in the buffer handling.
+
+1) Changed the logic for handling large buffers... seems to be working well
+2) Added new code to better shutdown socket in unstable state, exposed ForceShutdown() method for use
+3) Now if disconnect is called several times before connect, websocket calls forceshutdown instead of trying
+   to send close frame to server.
+4) Fixed the issue with the websocket only using TLS 3.1
+
+Known Issues:
+1) Proxies are not supported, will probably/maybe add support in a future update.
+2) There are several features (such as compression) that have not been tested because I cant find a server to test them with, but in theory they should work so long as the code is correct.
+
+
+Version 1.4 BETA - 9/15/2021
+----------------------------------------------------------------------------
+1) Fixed a bug with sending ready made close, ping,and pong frames (leftover old code bug) .
+2) Related to 1) - fixed a bug with answering server pings. 
+3) Handling of server close messages with an error code and description included is now complete and working properly.
+4) fixed the piesocket disconnect issue and improved the piesocket demo.
+5) changed the fragmented frames strategy from a single buffer, to a list of buffers.
+6) finished all the http code error messages
+7) Add a onPong() event and a Ping() method. This allows for user to send pings to the server and recieve the pong answer.
+
+Note: All properties must be set at runtime. Setting any properties in the properties window will have no effect in runtime mode.
+
+
+Version 1.3 BETA - 8/12/2021
+----------------------------------------------------------------------------
+1) Encoding data was flawed, it is now fixed and per standard rfc6455
+2) Added checking for most invalid characters in the URL (aka URI) passed to the Connect function.
+3) an html help file page has been added explaining parameters, arguments, methods, events, properties, and enums, it is in the main directory as HELP.html.
+4) changed a few error codes and added some new ones to reflect industry standard accepted error codes, even though they are not all in the websocket standard rfc6455.
+5) almost all possible http error codes are now handled and identified. (huge function)
+6) added a onProgress event. This event could be used to implement a progress bar or status on large sends. It will only activate on data larger than 4kb.
+7) Added a isBusy property. Check this read-only property to see if the websocket is busy. if it is TRUE the websocket is in the process of sending or recieving data.
+
+8) Added support for compression, and thus another wqweto class (cZipArchive) which handles deflate/inflate. use the UseCompression property before connecting to activate.
+   The server must support compression in order to use it. After connecting you can enable/disable compression as needed, for example: to send a binary message.
+   If you plan on using compression at all, you MUST set useCompression to True BEFORE connecting so that the proper Extension header is negotiated. Otherwise
+   the websocket will not compress the data if the server has not accepted the extension, even if useCompression is True. 
+
+9) Added support for extensions in the Connect() function, these work the same as sub-protocols, but reminder that the websocket handles deflate compression internally. see 9)
+    You could implement your own compression sending deflate algo by using byte arrays and sending in binary mode. Fill in the ProtocolExtensions parameter with the desired extension(s).
+    These are in the same format as the SubProtocols parameter (CSV). Check Extensions property after connecting to see if the server accepted your extension. 
+    Currently only 2 extensions are registered with IANA - BBF USP protocol (for IOT devices) and permessage-deflate but more are in the works.
+
+10) Cleaned up the websocket interface for some private internal functions that were exposed.
+11) Fixed several Off-By-One errors in packet splitting functions, hopefully they are all fixed. Working with arrays is error-prone and complex going from C to VB and back.
+    As usual if you find any errors please report to the vbforums post.
+
+Known Issues:
+1) Proxies are not supported, will probably/maybe add support in a future update.
+2) There are several features (such as compression) that have not been tested because I cant find a server to test them with, but in theory they should work so long as the code is correct.
+
+
+Version 1.2 BETA - 8/4/2021
+----------------------------------------------------------------------------
+1) added ability to include custom headers in the initial GET header request through a optional collection in Connect() params
+2) removed default echo sub-protocol and fixed an internal bug with formatting subprotocols
+3) If no protocols are specified, the header Sec-Websocket-Protocol is no longer included in the header
+4) added handling of the 426 - "Websocket protocol not supported" http code to the header inspector
+5) On top of handling fragmented packets, Now handles incoming buffers with multiple packets stacked back to back in the same buffer
+6) now handles Close frames from the server that have an error code attached
+
+
+
+Version 1.1 BETA - 8/3/2021
+----------------------------------------------------------------------------
+1) optimized Base64 encoder for speed
+2) optimized UrlEncode_UTF8 for speed
+3) added support for incoming and outgoing packets up to MAX_LONG in size (2.1 Gb)
+4) Added full support for sub-protocols in connect function
+5) added Protocols property that reflects server accepted protocols
+6) Added full support for fragmented Websocket Frames
+7) Added full support for winsock fragmented data buffering with large data packets
+8) various small code and logic optimizations
+
